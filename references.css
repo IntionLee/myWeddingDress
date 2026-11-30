@@ -70,7 +70,7 @@ h1 { margin: 13px 0 11px; font-family: var(--serif); font-size: clamp(32px, 5vw,
 .text-button:hover { color: var(--rose-dark); }
 .field { display: grid; gap: 8px; margin-bottom: 18px; }
 .field label { color: #625a54; font-size: 12px; }
-.field input, .filters input, .filters select {
+.field input, .field select, .filters input, .filters select {
   width: 100%;
   min-width: 0;
   height: 43px;
@@ -82,7 +82,7 @@ h1 { margin: 13px 0 11px; font-family: var(--serif); font-size: clamp(32px, 5vw,
   background: #fff;
   font-size: 13px;
 }
-.field input:focus, .filters input:focus, .filters select:focus {
+.field input:focus, .field select:focus, .filters input:focus, .filters select:focus {
   border-color: #bd918b;
   box-shadow: 0 0 0 3px rgba(167, 111, 104, .1);
 }
@@ -136,6 +136,7 @@ button.tag:hover { border-color: var(--rose); }
 .photo-card:hover .card-image img { transform: scale(1.035); }
 .image-placeholder { position: absolute; inset: 0; display: grid; place-content: center; color: rgba(91, 73, 62, .5); font-size: 13px; }
 .card-content { padding: 15px 14px; }
+.card-type { margin-bottom: 9px; color: var(--muted); font-size: 12px; }
 .card-tags { min-height: 29px; }
 .card-actions { display: flex; gap: 16px; margin-top: 13px; padding-top: 11px; border-top: 1px solid #f0ebe6; }
 .card-actions button { padding: 0; border: 0; color: #766b64; background: transparent; font-size: 12px; }

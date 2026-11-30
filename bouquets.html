@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f5f1">
+  <title>捧花參考照片</title>
+  <link rel="stylesheet" href="navigation.css">
+  <link rel="stylesheet" href="references.css">
+  <script src="references.js" defer></script>
+</head>
+<body data-collection="bouquets">
+  <header class="topbar page-shell">
+    <span class="header-title">參考照片</span>
+    <div class="top-actions">
+      <span id="savedCount" aria-live="polite">已收藏 0 張</span>
+      <button class="data-button" id="importButton" type="button">匯入</button>
+      <button class="data-button" id="exportButton" type="button">匯出</button>
+      <input id="importFile" type="file" accept=".json,application/json" hidden>
+    </div>
+  </header>
+  <nav class="site-nav page-shell" aria-label="收藏分類">
+    <a href="index.html">婚紗・禮服收藏</a>
+    <a href="wedding-photos.html">婚紗照參考</a>
+    <a href="bridal-styles.html">新娘造型參考</a>
+    <a href="bouquets.html" aria-current="page">捧花參考</a>
+  </nav>
+  <main class="page-shell">
+    <section class="hero">
+      <h1>捧花參考照片</h1>
+      <button class="primary-button" id="openEditor" type="button">＋　新增照片</button>
+    </section>
+    <section class="editor" id="editor" aria-labelledby="editorTitle" hidden>
+      <div class="editor-heading">
+        <h2 id="editorTitle">新增照片</h2>
+        <button class="text-button" id="closeEditor" type="button">✕ 關閉</button>
+      </div>
+      <form id="photoForm">
+        <div class="field">
+          <label for="imageInput">圖片網址</label>
+          <input id="imageInput" type="url" maxlength="2048" placeholder="https://example.com/photo.jpg" required>
+        </div>
+        <div class="field">
+          <label for="typeInput">類型</label>
+          <select id="typeInput" required>
+            <option value="婚紗">婚紗</option>
+            <option value="登記">登記</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="tagInput">風格標籤</label>
+          <div class="tag-entry">
+            <input id="tagInput" type="text" maxlength="80" placeholder="輸入風格後按 Enter 或新增">
+            <button class="secondary-button" id="addTag" type="button">新增標籤</button>
+          </div>
+          <div class="tag-list" id="selectedTags" aria-label="已選風格"></div>
+          <div class="tag-hint">點選曾使用的風格以快速加入：</div>
+          <div class="tag-list" id="suggestedTags" aria-label="已使用過的風格"></div>
+        </div>
+        <p class="form-error" id="formError" role="alert"></p>
+        <div class="form-footer">
+          <span class="form-note">資料只儲存在這個瀏覽器；匯入會取代本頁清單。</span>
+          <div class="form-actions">
+            <button class="secondary-button" id="cancelForm" type="button">取消</button>
+            <button class="primary-button" id="saveButton" type="submit">儲存照片</button>
+          </div>
+        </div>
+      </form>
+    </section>
+    <div class="notice" id="storageNotice" role="alert" hidden></div>
+    <section class="collection" aria-labelledby="collectionHeading">
+      <div class="collection-top">
+        <h2 id="collectionHeading">我的收藏</h2>
+        <div class="filters" role="search" aria-label="篩選照片">
+          <input id="searchInput" type="search" placeholder="搜尋風格或圖片網址" aria-label="搜尋風格或圖片網址">
+          <select id="tagFilter" aria-label="依風格篩選"><option value="">所有風格</option></select>
+          <select id="typeFilter" aria-label="依類型篩選">
+            <option value="">所有類型</option>
+            <option value="婚紗">婚紗</option>
+            <option value="登記">登記</option>
+          </select>
+          <button class="text-button" id="clearFilters" type="button">清除篩選</button>
+        </div>
+      </div>
+      <div class="result-line" id="resultCount" aria-live="polite">顯示 0 張</div>
+      <div class="gallery" id="gallery" aria-live="polite"></div>
+    </section>
+  </main>
+  <footer>KEEP YOUR FAVORITES CLOSE</footer>
+</body>
+</html>

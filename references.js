@@ -3,9 +3,12 @@
   const collections = {
     "wedding-photos": "mydear-wedding-photos-v1",
     "bridal-styles": "mydear-bridal-styles-v1",
+    "bouquets": "mydear-bouquets-v1",
   };
   const storageKey = collections[collection];
   if (!storageKey) throw new Error("未知的參考照片分類");
+  const hasType = collection === "bridal-styles" || collection === "bouquets";
+  const allowedTypes = new Set(["婚紗", "登記"]);
 
   const get = (id) => document.getElementById(id);
   const editor = get("editor");
@@ -13,6 +16,8 @@
   const imageInput = get("imageInput");
   const tagInput = get("tagInput");
   const tagFilter = get("tagFilter");
+  const typeInput = get("typeInput");
+  const typeFilter = get("typeFilter");
   const searchInput = get("searchInput");
   const notice = get("storageNotice");
   const importFile = get("importFile");
@@ -34,6 +39,7 @@
     record && typeof record === "object" &&
     typeof record.uid === "string" && record.uid.trim() &&
     typeof record.imageUrl === "string" && record.imageUrl.length <= 2048 && safeImageUrl(record.imageUrl) &&
+    (!hasType || allowedTypes.has(record.type)) &&
     Array.isArray(record.tags) &&
     record.tags.every((tag) => typeof tag === "string" && tag.trim() === tag && tag.length > 0 && tag.length <= 80) &&
     new Set(record.tags).size === record.tags.length;
@@ -41,6 +47,14 @@
   const isValidList = (list) =>
     Array.isArray(list) && list.every(isValidRecord) &&
     new Set(list.map((record) => record.uid)).size === list.length;
+
+  const migrateLegacyList = (list) => {
+    if (collection !== "bridal-styles" || !Array.isArray(list)) return list;
+    return list.map((record) =>
+      record && typeof record === "object" && !Object.prototype.hasOwnProperty.call(record, "type")
+        ? { ...record, type: "婚紗" }
+        : record);
+  };
 
   const showError = (message) => {
     notice.textContent = message;
@@ -65,8 +79,12 @@
     try {
       const stored = localStorage.getItem(storageKey);
       if (stored === null) return [];
-      const parsed = JSON.parse(stored);
+      const original = JSON.parse(stored);
+      const parsed = migrateLegacyList(original);
       if (!isValidList(parsed)) throw new Error("儲存資料格式不正確");
+      if (collection === "bridal-styles" && original.some((record) => !Object.prototype.hasOwnProperty.call(record, "type"))) {
+        localStorage.setItem(storageKey, JSON.stringify(parsed));
+      }
       return parsed;
     } catch (error) {
       storageReady = false;
@@ -122,6 +140,7 @@
     if (!storageReady) return;
     editingUid = record ? record.uid : null;
     imageInput.value = record ? record.imageUrl : "";
+    if (hasType) typeInput.value = record ? record.type : "婚紗";
     selectedTags = record ? [...record.tags] : [];
     tagInput.value = "";
     get("editorTitle").textContent = record ? "編輯照片" : "新增照片";
@@ -159,6 +178,12 @@
 
     const content = document.createElement("div");
     content.className = "card-content";
+    if (hasType) {
+      const type = document.createElement("div");
+      type.className = "card-type";
+      type.textContent = `類型：${record.type}`;
+      content.append(type);
+    }
     const tags = document.createElement("div");
     tags.className = "tag-list card-tags";
     record.tags.forEach((tag) => {
@@ -199,6 +224,7 @@
     const query = searchInput.value.trim().toLocaleLowerCase();
     const filtered = records.filter((record) =>
       (!tagFilter.value || record.tags.includes(tagFilter.value)) &&
+      (!hasType || !typeFilter.value || record.type === typeFilter.value) &&
       (!query || record.imageUrl.toLocaleLowerCase().includes(query) ||
         record.tags.some((tag) => tag.toLocaleLowerCase().includes(query))));
     get("savedCount").textContent = `已收藏 ${records.length} 張`;
@@ -236,10 +262,15 @@
       get("formError").textContent = "圖片網址需為有效的 http 或 https 網址。";
       return;
     }
+    if (hasType && !allowedTypes.has(typeInput.value)) {
+      get("formError").textContent = "請選擇有效的類型。";
+      return;
+    }
     addTag();
     const uid = editingUid || (window.crypto && typeof window.crypto.randomUUID === "function"
       ? window.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
     const record = { uid, imageUrl, tags: [...selectedTags] };
+    if (hasType) record.type = typeInput.value;
     const next = editingUid
       ? records.map((item) => item.uid === editingUid ? record : item)
       : [...records, record];
@@ -251,9 +282,11 @@
 
   searchInput.addEventListener("input", render);
   tagFilter.addEventListener("change", render);
+  if (hasType) typeFilter.addEventListener("change", render);
   get("clearFilters").addEventListener("click", () => {
     searchInput.value = "";
     tagFilter.value = "";
+    if (hasType) typeFilter.value = "";
     render();
   });
   get("exportButton").addEventListener("click", () => {
@@ -278,13 +311,15 @@
     if (!file) return;
     try {
       const data = JSON.parse(await file.text());
-      if (!data || data.version !== 1 || data.collection !== collection || !isValidList(data.records)) {
+      const imported = data && migrateLegacyList(data.records);
+      if (!data || data.version !== 1 || data.collection !== collection || !isValidList(imported)) {
         throw new Error("檔案格式或照片分類不符，請選擇本頁匯出的有效 JSON 備份。");
       }
-      if (persist(data.records, true)) {
+      if (persist(imported, true)) {
         closeEditor();
         searchInput.value = "";
         tagFilter.value = "";
+        if (hasType) typeFilter.value = "";
         render();
       }
     } catch (error) {
