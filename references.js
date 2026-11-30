@@ -1,0 +1,299 @@
+(() => {
+  const collection = document.body.dataset.collection;
+  const collections = {
+    "wedding-photos": "mydear-wedding-photos-v1",
+    "bridal-styles": "mydear-bridal-styles-v1",
+  };
+  const storageKey = collections[collection];
+  if (!storageKey) throw new Error("未知的參考照片分類");
+
+  const get = (id) => document.getElementById(id);
+  const editor = get("editor");
+  const form = get("photoForm");
+  const imageInput = get("imageInput");
+  const tagInput = get("tagInput");
+  const tagFilter = get("tagFilter");
+  const searchInput = get("searchInput");
+  const notice = get("storageNotice");
+  const importFile = get("importFile");
+  let records = [];
+  let selectedTags = [];
+  let editingUid = null;
+  let storageReady = true;
+
+  const safeImageUrl = (value) => {
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" || url.protocol === "http:" ? url.href : "";
+    } catch {
+      return "";
+    }
+  };
+
+  const isValidRecord = (record) =>
+    record && typeof record === "object" &&
+    typeof record.uid === "string" && record.uid.trim() &&
+    typeof record.imageUrl === "string" && record.imageUrl.length <= 2048 && safeImageUrl(record.imageUrl) &&
+    Array.isArray(record.tags) &&
+    record.tags.every((tag) => typeof tag === "string" && tag.trim() === tag && tag.length > 0 && tag.length <= 80) &&
+    new Set(record.tags).size === record.tags.length;
+
+  const isValidList = (list) =>
+    Array.isArray(list) && list.every(isValidRecord) &&
+    new Set(list.map((record) => record.uid)).size === list.length;
+
+  const showError = (message) => {
+    notice.textContent = message;
+    notice.hidden = false;
+  };
+
+  const persist = (next, allowRecovery = false) => {
+    if (!storageReady && !allowRecovery) return false;
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(next));
+      records = next;
+      storageReady = true;
+      notice.hidden = true;
+      return true;
+    } catch (error) {
+      showError(`無法儲存資料：${error.message}。請確認瀏覽器允許使用本機儲存空間。`);
+      return false;
+    }
+  };
+
+  const load = () => {
+    try {
+      const stored = localStorage.getItem(storageKey);
+      if (stored === null) return [];
+      const parsed = JSON.parse(stored);
+      if (!isValidList(parsed)) throw new Error("儲存資料格式不正確");
+      return parsed;
+    } catch (error) {
+      storageReady = false;
+      showError(`無法讀取本頁收藏：${error.message}。已暫停修改及匯出；可匯入本頁備份來取代資料。`);
+      return [];
+    }
+  };
+
+  const allTags = () => [...new Set(records.flatMap((record) => record.tags))]
+    .sort((a, b) => a.localeCompare(b, "zh-Hant"));
+
+  const renderTags = () => {
+    const selected = get("selectedTags");
+    const suggestions = get("suggestedTags");
+    selected.replaceChildren();
+    suggestions.replaceChildren();
+    selectedTags.forEach((tag) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "tag";
+      button.textContent = `${tag} ×`;
+      button.setAttribute("aria-label", `移除風格 ${tag}`);
+      button.addEventListener("click", () => {
+        selectedTags = selectedTags.filter((item) => item !== tag);
+        renderTags();
+      });
+      selected.append(button);
+    });
+    allTags().filter((tag) => !selectedTags.includes(tag)).forEach((tag) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "tag";
+      button.textContent = `＋ ${tag}`;
+      button.setAttribute("aria-label", `加入風格 ${tag}`);
+      button.addEventListener("click", () => {
+        selectedTags.push(tag);
+        renderTags();
+      });
+      suggestions.append(button);
+    });
+    if (!suggestions.childElementCount) suggestions.textContent = "目前沒有可加入的風格";
+  };
+
+  const addTag = () => {
+    const tag = tagInput.value.trim();
+    if (!tag) return;
+    if (!selectedTags.includes(tag)) selectedTags.push(tag);
+    tagInput.value = "";
+    renderTags();
+  };
+
+  const openEditor = (record = null) => {
+    if (!storageReady) return;
+    editingUid = record ? record.uid : null;
+    imageInput.value = record ? record.imageUrl : "";
+    selectedTags = record ? [...record.tags] : [];
+    tagInput.value = "";
+    get("editorTitle").textContent = record ? "編輯照片" : "新增照片";
+    get("saveButton").textContent = record ? "儲存修改" : "儲存照片";
+    get("formError").textContent = "";
+    renderTags();
+    editor.hidden = false;
+    editor.scrollIntoView({ behavior: "smooth", block: "center" });
+    imageInput.focus({ preventScroll: true });
+  };
+
+  const closeEditor = () => {
+    editor.hidden = true;
+    form.reset();
+    selectedTags = [];
+    editingUid = null;
+    get("formError").textContent = "";
+  };
+
+  const createCard = (record) => {
+    const card = document.createElement("article");
+    card.className = "photo-card";
+    const imageArea = document.createElement("div");
+    imageArea.className = "card-image";
+    const placeholder = document.createElement("div");
+    placeholder.className = "image-placeholder";
+    placeholder.textContent = "圖片無法顯示";
+    const image = document.createElement("img");
+    image.src = safeImageUrl(record.imageUrl);
+    image.alt = record.tags.length ? `${record.tags.join("、")}參考照片` : "參考照片";
+    image.loading = "lazy";
+    image.addEventListener("load", () => placeholder.remove(), { once: true });
+    image.addEventListener("error", () => image.remove(), { once: true });
+    imageArea.append(placeholder, image);
+
+    const content = document.createElement("div");
+    content.className = "card-content";
+    const tags = document.createElement("div");
+    tags.className = "tag-list card-tags";
+    record.tags.forEach((tag) => {
+      const label = document.createElement("span");
+      label.className = "tag";
+      label.textContent = tag;
+      tags.append(label);
+    });
+    const actions = document.createElement("div");
+    actions.className = "card-actions";
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.textContent = "編輯";
+    edit.addEventListener("click", () => openEditor(record));
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "delete-button";
+    remove.textContent = "刪除";
+    remove.addEventListener("click", () => {
+      if (!window.confirm("確定刪除這張參考照片嗎？")) return;
+      if (persist(records.filter((item) => item.uid !== record.uid))) {
+        if (editingUid === record.uid) closeEditor();
+        render();
+      }
+    });
+    actions.append(edit, remove);
+    content.append(tags, actions);
+    card.append(imageArea, content);
+    return card;
+  };
+
+  const render = () => {
+    const currentTag = tagFilter.value;
+    const tags = allTags();
+    tagFilter.replaceChildren(new Option("所有風格", ""));
+    tags.forEach((tag) => tagFilter.add(new Option(tag, tag)));
+    if (tags.includes(currentTag)) tagFilter.value = currentTag;
+    const query = searchInput.value.trim().toLocaleLowerCase();
+    const filtered = records.filter((record) =>
+      (!tagFilter.value || record.tags.includes(tagFilter.value)) &&
+      (!query || record.imageUrl.toLocaleLowerCase().includes(query) ||
+        record.tags.some((tag) => tag.toLocaleLowerCase().includes(query))));
+    get("savedCount").textContent = `已收藏 ${records.length} 張`;
+    get("resultCount").textContent = `顯示 ${filtered.length} 張`;
+    const gallery = get("gallery");
+    gallery.replaceChildren();
+    if (filtered.length) {
+      filtered.forEach((record) => gallery.append(createCard(record)));
+    } else {
+      const empty = document.createElement("div");
+      empty.className = "empty-state";
+      const title = document.createElement("strong");
+      title.textContent = records.length ? "沒有找到符合的照片。" : "收藏，從第一張開始。";
+      const description = document.createElement("span");
+      description.textContent = records.length ? "試試其他關鍵字，或清除篩選條件。" : "新增喜歡的照片，留下靈感。";
+      empty.append(title, description);
+      gallery.append(empty);
+    }
+  };
+
+  get("openEditor").addEventListener("click", () => openEditor());
+  get("closeEditor").addEventListener("click", closeEditor);
+  get("cancelForm").addEventListener("click", closeEditor);
+  get("addTag").addEventListener("click", addTag);
+  tagInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.isComposing) {
+      event.preventDefault();
+      addTag();
+    }
+  });
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const imageUrl = imageInput.value.trim();
+    if (!safeImageUrl(imageUrl)) {
+      get("formError").textContent = "圖片網址需為有效的 http 或 https 網址。";
+      return;
+    }
+    addTag();
+    const uid = editingUid || (window.crypto && typeof window.crypto.randomUUID === "function"
+      ? window.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+    const record = { uid, imageUrl, tags: [...selectedTags] };
+    const next = editingUid
+      ? records.map((item) => item.uid === editingUid ? record : item)
+      : [...records, record];
+    if (persist(next)) {
+      closeEditor();
+      render();
+    }
+  });
+
+  searchInput.addEventListener("input", render);
+  tagFilter.addEventListener("change", render);
+  get("clearFilters").addEventListener("click", () => {
+    searchInput.value = "";
+    tagFilter.value = "";
+    render();
+  });
+  get("exportButton").addEventListener("click", () => {
+    if (!storageReady) return;
+    try {
+      const data = { version: 1, collection, records };
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `mydear-${collection}-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      showError(`無法匯出照片清單：${error.message}`);
+    }
+  });
+  get("importButton").addEventListener("click", () => importFile.click());
+  importFile.addEventListener("change", async () => {
+    const [file] = importFile.files;
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      if (!data || data.version !== 1 || data.collection !== collection || !isValidList(data.records)) {
+        throw new Error("檔案格式或照片分類不符，請選擇本頁匯出的有效 JSON 備份。");
+      }
+      if (persist(data.records, true)) {
+        closeEditor();
+        searchInput.value = "";
+        tagFilter.value = "";
+        render();
+      }
+    } catch (error) {
+      showError(`匯入失敗：${error.message}`);
+    } finally {
+      importFile.value = "";
+    }
+  });
+
+  records = load();
+  render();
+})();
