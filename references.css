@@ -136,7 +136,7 @@ button.tag:hover { border-color: var(--rose); }
 .photo-card:hover .card-image img { transform: scale(1.035); }
 .image-placeholder { position: absolute; inset: 0; display: grid; place-content: center; color: rgba(91, 73, 62, .5); font-size: 13px; }
 .card-content { padding: 15px 14px; }
-.card-type { margin-bottom: 9px; color: var(--muted); font-size: 12px; }
+.card-type { margin-bottom: 9px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .card-tags { min-height: 29px; }
 .card-actions { display: flex; gap: 16px; margin-top: 13px; padding-top: 11px; border-top: 1px solid #f0ebe6; }
 .card-actions button { padding: 0; border: 0; color: #766b64; background: transparent; font-size: 12px; }

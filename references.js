@@ -7,7 +7,7 @@
   };
   const storageKey = collections[collection];
   if (!storageKey) throw new Error("未知的參考照片分類");
-  const hasType = collection === "bridal-styles" || collection === "bouquets";
+  const customType = collection === "wedding-photos";
   const allowedTypes = new Set(["婚紗", "登記"]);
 
   const get = (id) => document.getElementById(id);
@@ -39,7 +39,9 @@
     record && typeof record === "object" &&
     typeof record.uid === "string" && record.uid.trim() &&
     typeof record.imageUrl === "string" && record.imageUrl.length <= 2048 && safeImageUrl(record.imageUrl) &&
-    (!hasType || allowedTypes.has(record.type)) &&
+    (customType
+      ? record.type === undefined || (typeof record.type === "string" && record.type.trim() === record.type && record.type.length <= 80)
+      : allowedTypes.has(record.type)) &&
     Array.isArray(record.tags) &&
     record.tags.every((tag) => typeof tag === "string" && tag.trim() === tag && tag.length > 0 && tag.length <= 80) &&
     new Set(record.tags).size === record.tags.length;
@@ -140,7 +142,7 @@
     if (!storageReady) return;
     editingUid = record ? record.uid : null;
     imageInput.value = record ? record.imageUrl : "";
-    if (hasType) typeInput.value = record ? record.type : "婚紗";
+    typeInput.value = record ? (record.type || "") : (customType ? "" : "婚紗");
     selectedTags = record ? [...record.tags] : [];
     tagInput.value = "";
     get("editorTitle").textContent = record ? "編輯照片" : "新增照片";
@@ -178,12 +180,10 @@
 
     const content = document.createElement("div");
     content.className = "card-content";
-    if (hasType) {
-      const type = document.createElement("div");
-      type.className = "card-type";
-      type.textContent = `類型：${record.type}`;
-      content.append(type);
-    }
+    const type = document.createElement("div");
+    type.className = "card-type";
+    type.textContent = `類型：${record.type || "未設定"}`;
+    content.append(type);
     const tags = document.createElement("div");
     tags.className = "tag-list card-tags";
     record.tags.forEach((tag) => {
@@ -221,11 +221,21 @@
     tagFilter.replaceChildren(new Option("所有風格", ""));
     tags.forEach((tag) => tagFilter.add(new Option(tag, tag)));
     if (tags.includes(currentTag)) tagFilter.value = currentTag;
+    if (customType) {
+      const currentType = typeFilter.value;
+      const types = [...new Set(records.map((record) => record.type).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, "zh-Hant"));
+      typeFilter.replaceChildren(new Option("所有類型", ""));
+      get("typeSuggestions").replaceChildren(...types.map((type) => new Option(type, type)));
+      types.forEach((type) => typeFilter.add(new Option(type, type)));
+      if (types.includes(currentType)) typeFilter.value = currentType;
+    }
     const query = searchInput.value.trim().toLocaleLowerCase();
     const filtered = records.filter((record) =>
       (!tagFilter.value || record.tags.includes(tagFilter.value)) &&
-      (!hasType || !typeFilter.value || record.type === typeFilter.value) &&
+      (!typeFilter.value || record.type === typeFilter.value) &&
       (!query || record.imageUrl.toLocaleLowerCase().includes(query) ||
+        (customType && (record.type || "").toLocaleLowerCase().includes(query)) ||
         record.tags.some((tag) => tag.toLocaleLowerCase().includes(query))));
     get("savedCount").textContent = `已收藏 ${records.length} 張`;
     get("resultCount").textContent = `顯示 ${filtered.length} 張`;
@@ -262,7 +272,7 @@
       get("formError").textContent = "圖片網址需為有效的 http 或 https 網址。";
       return;
     }
-    if (hasType && !allowedTypes.has(typeInput.value)) {
+    if (!customType && !allowedTypes.has(typeInput.value)) {
       get("formError").textContent = "請選擇有效的類型。";
       return;
     }
@@ -270,7 +280,7 @@
     const uid = editingUid || (window.crypto && typeof window.crypto.randomUUID === "function"
       ? window.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
     const record = { uid, imageUrl, tags: [...selectedTags] };
-    if (hasType) record.type = typeInput.value;
+    record.type = customType ? typeInput.value.trim() : typeInput.value;
     const next = editingUid
       ? records.map((item) => item.uid === editingUid ? record : item)
       : [...records, record];
@@ -282,11 +292,11 @@
 
   searchInput.addEventListener("input", render);
   tagFilter.addEventListener("change", render);
-  if (hasType) typeFilter.addEventListener("change", render);
+  typeFilter.addEventListener("change", render);
   get("clearFilters").addEventListener("click", () => {
     searchInput.value = "";
     tagFilter.value = "";
-    if (hasType) typeFilter.value = "";
+    typeFilter.value = "";
     render();
   });
   get("exportButton").addEventListener("click", () => {
@@ -319,7 +329,7 @@
         closeEditor();
         searchInput.value = "";
         tagFilter.value = "";
-        if (hasType) typeFilter.value = "";
+        typeFilter.value = "";
         render();
       }
     } catch (error) {
