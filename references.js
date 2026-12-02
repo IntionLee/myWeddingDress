@@ -182,7 +182,7 @@
     content.className = "card-content";
     const type = document.createElement("div");
     type.className = "card-type";
-    type.textContent = `類型：${record.type || "未設定"}`;
+    type.textContent = `${customType ? "地點" : "類型"}：${record.type || "未設定"}`;
     content.append(type);
     const tags = document.createElement("div");
     tags.className = "tag-list card-tags";
@@ -225,7 +225,7 @@
       const currentType = typeFilter.value;
       const types = [...new Set(records.map((record) => record.type).filter(Boolean))]
         .sort((a, b) => a.localeCompare(b, "zh-Hant"));
-      typeFilter.replaceChildren(new Option("所有類型", ""));
+      typeFilter.replaceChildren(new Option("所有地點", ""));
       get("typeSuggestions").replaceChildren(...types.map((type) => new Option(type, type)));
       types.forEach((type) => typeFilter.add(new Option(type, type)));
       if (types.includes(currentType)) typeFilter.value = currentType;
