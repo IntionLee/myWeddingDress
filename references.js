@@ -95,11 +95,20 @@
     }
   };
 
+  const compareNames = (a, b) =>
+    a.localeCompare(b, "zh-Hant", { numeric: true }) || (a < b ? -1 : a > b ? 1 : 0);
+
   const allTags = () => [...new Set(records.flatMap((record) => record.tags))]
-    .sort((a, b) => a.localeCompare(b, "zh-Hant"));
+    .sort(compareNames);
 
   const allLocations = () => [...new Set(records.map((record) => record.type).filter(Boolean))]
-    .sort((a, b) => a.localeCompare(b, "zh-Hant"));
+    .sort(compareNames);
+
+  const compareRecords = (a, b) => {
+    if (!customType) return (a.type === "婚紗" ? 0 : 1) - (b.type === "婚紗" ? 0 : 1);
+    if (!a.type || !b.type) return Number(!a.type) - Number(!b.type);
+    return compareNames(a.type, b.type);
+  };
 
   const closeLocations = () => {
     if (!customType) return;
@@ -136,7 +145,7 @@
     const suggestions = get("suggestedTags");
     selected.replaceChildren();
     suggestions.replaceChildren();
-    selectedTags.forEach((tag) => {
+    [...selectedTags].sort(compareNames).forEach((tag) => {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "tag";
@@ -207,7 +216,7 @@
     placeholder.textContent = "圖片無法顯示";
     const image = document.createElement("img");
     image.src = safeImageUrl(record.imageUrl);
-    image.alt = record.tags.length ? `${record.tags.join("、")}參考照片` : "參考照片";
+    image.alt = record.tags.length ? `${[...record.tags].sort(compareNames).join("、")}參考照片` : "參考照片";
     image.loading = "lazy";
     image.addEventListener("load", () => placeholder.remove(), { once: true });
     image.addEventListener("error", () => image.remove(), { once: true });
@@ -221,7 +230,7 @@
     content.append(type);
     const tags = document.createElement("div");
     tags.className = "tag-list card-tags";
-    record.tags.forEach((tag) => {
+    [...record.tags].sort(compareNames).forEach((tag) => {
       const label = document.createElement("span");
       label.className = "tag";
       label.textContent = tag;
@@ -269,7 +278,7 @@
       (!typeFilter.value || record.type === typeFilter.value) &&
       (!query || record.imageUrl.toLocaleLowerCase().includes(query) ||
         (customType && (record.type || "").toLocaleLowerCase().includes(query)) ||
-        record.tags.some((tag) => tag.toLocaleLowerCase().includes(query))));
+        record.tags.some((tag) => tag.toLocaleLowerCase().includes(query)))).sort(compareRecords);
     get("savedCount").textContent = `已收藏 ${records.length} 張`;
     get("resultCount").textContent = `顯示 ${filtered.length} 張`;
     const gallery = get("gallery");
@@ -347,7 +356,7 @@
     addTag();
     const uid = editingUid || (window.crypto && typeof window.crypto.randomUUID === "function"
       ? window.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
-    const record = { uid, imageUrl, tags: [...selectedTags] };
+    const record = { uid, imageUrl, tags: [...selectedTags].sort(compareNames) };
     record.type = customType ? typeInput.value.trim() : typeInput.value;
     const next = editingUid
       ? records.map((item) => item.uid === editingUid ? record : item)
