@@ -86,6 +86,41 @@ h1 { margin: 13px 0 11px; font-family: var(--serif); font-size: clamp(32px, 5vw,
   border-color: #bd918b;
   box-shadow: 0 0 0 3px rgba(167, 111, 104, .1);
 }
+.location-picker { position: relative; }
+.location-entry { display: flex; }
+.location-entry input { flex: 1; }
+.location-entry > button {
+  width: 43px;
+  margin-left: -43px;
+  position: relative;
+  border: 0;
+  color: #766b64;
+  background: transparent;
+}
+.location-entry input { padding-right: 43px; }
+.location-suggestions {
+  position: absolute;
+  z-index: 2;
+  top: 100%;
+  left: 0;
+  right: 0;
+  max-height: 200px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  background: #fff;
+  box-shadow: 0 6px 15px rgba(66, 48, 37, .1);
+}
+.location-suggestions button {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  color: var(--ink);
+  background: #fff;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.location-suggestions button:hover, .location-suggestions button:focus { background: #f8f5f1; }
 .tag-entry { display: flex; gap: 8px; }
 .tag-entry button { white-space: nowrap; }
 .tag-list { display: flex; flex-wrap: wrap; gap: 7px; }

@@ -42,8 +42,13 @@
         </div>
         <div class="field">
           <label for="typeInput">地點（可留空）</label>
-          <input id="typeInput" type="text" list="typeSuggestions" maxlength="80" placeholder="輸入地點或選擇已使用過的地點">
-          <datalist id="typeSuggestions"></datalist>
+          <div class="location-picker" id="locationPicker">
+            <div class="location-entry">
+              <input id="typeInput" type="text" maxlength="80" placeholder="輸入或選擇地點" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="typeSuggestions">
+              <button id="showLocations" type="button" aria-label="顯示已使用的地點" aria-expanded="false" aria-controls="typeSuggestions">▾</button>
+            </div>
+            <div id="typeSuggestions" class="location-suggestions" role="listbox" aria-label="已使用的地點" hidden></div>
+          </div>
         </div>
         <div class="field">
           <label for="tagInput">風格標籤</label>

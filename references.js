@@ -98,6 +98,39 @@
   const allTags = () => [...new Set(records.flatMap((record) => record.tags))]
     .sort((a, b) => a.localeCompare(b, "zh-Hant"));
 
+  const allLocations = () => [...new Set(records.map((record) => record.type).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, "zh-Hant"));
+
+  const closeLocations = () => {
+    if (!customType) return;
+    get("typeSuggestions").hidden = true;
+    typeInput.setAttribute("aria-expanded", "false");
+    get("showLocations").setAttribute("aria-expanded", "false");
+  };
+
+  const showLocations = (query = "") => {
+    const suggestions = get("typeSuggestions");
+    suggestions.replaceChildren();
+    const locations = allLocations().filter((location) =>
+      location.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+    locations.forEach((location) => {
+      const option = document.createElement("button");
+      option.type = "button";
+      option.setAttribute("role", "option");
+      option.setAttribute("aria-selected", String(location === typeInput.value));
+      option.textContent = location;
+      option.addEventListener("click", () => {
+        typeInput.value = location;
+        typeInput.focus();
+        closeLocations();
+      });
+      suggestions.append(option);
+    });
+    suggestions.hidden = !locations.length;
+    typeInput.setAttribute("aria-expanded", String(!suggestions.hidden));
+    get("showLocations").setAttribute("aria-expanded", String(!suggestions.hidden));
+  };
+
   const renderTags = () => {
     const selected = get("selectedTags");
     const suggestions = get("suggestedTags");
@@ -143,6 +176,7 @@
     editingUid = record ? record.uid : null;
     imageInput.value = record ? record.imageUrl : "";
     typeInput.value = record ? (record.type || "") : (customType ? "" : "婚紗");
+    closeLocations();
     selectedTags = record ? [...record.tags] : [];
     tagInput.value = "";
     get("editorTitle").textContent = record ? "編輯照片" : "新增照片";
@@ -155,6 +189,7 @@
   };
 
   const closeEditor = () => {
+    closeLocations();
     editor.hidden = true;
     form.reset();
     selectedTags = [];
@@ -223,10 +258,8 @@
     if (tags.includes(currentTag)) tagFilter.value = currentTag;
     if (customType) {
       const currentType = typeFilter.value;
-      const types = [...new Set(records.map((record) => record.type).filter(Boolean))]
-        .sort((a, b) => a.localeCompare(b, "zh-Hant"));
+      const types = allLocations();
       typeFilter.replaceChildren(new Option("所有地點", ""));
-      get("typeSuggestions").replaceChildren(...types.map((type) => new Option(type, type)));
       types.forEach((type) => typeFilter.add(new Option(type, type)));
       if (types.includes(currentType)) typeFilter.value = currentType;
     }
@@ -259,6 +292,41 @@
   get("closeEditor").addEventListener("click", closeEditor);
   get("cancelForm").addEventListener("click", closeEditor);
   get("addTag").addEventListener("click", addTag);
+  if (customType) {
+    const picker = get("locationPicker");
+    const suggestions = get("typeSuggestions");
+    get("showLocations").addEventListener("click", () => {
+      if (suggestions.hidden) showLocations();
+      else closeLocations();
+    });
+    typeInput.addEventListener("focus", () => showLocations());
+    typeInput.addEventListener("input", () => showLocations(typeInput.value.trim()));
+    typeInput.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeLocations();
+      if (event.key === "ArrowDown" && !suggestions.hidden) {
+        event.preventDefault();
+        suggestions.querySelector("button").focus();
+      }
+    });
+    suggestions.addEventListener("keydown", (event) => {
+      const buttons = [...suggestions.querySelectorAll("button")];
+      const index = buttons.indexOf(document.activeElement);
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        const next = index + (event.key === "ArrowDown" ? 1 : -1);
+        if (next < 0) typeInput.focus();
+        else buttons[Math.min(next, buttons.length - 1)].focus();
+      } else if (event.key === "Escape") {
+        typeInput.focus();
+        closeLocations();
+      }
+    });
+    picker.addEventListener("focusout", () => {
+      window.setTimeout(() => {
+        if (!picker.contains(document.activeElement)) closeLocations();
+      }, 0);
+    });
+  }
   tagInput.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.isComposing) {
       event.preventDefault();
