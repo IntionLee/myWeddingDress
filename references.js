@@ -105,7 +105,13 @@
     .sort(compareNames);
 
   const compareRecords = (a, b) => {
-    if (!customType) return (a.type === "婚紗" ? 0 : 1) - (b.type === "婚紗" ? 0 : 1);
+    if (!customType) {
+      const typeCompare = (a.type === "婚紗" ? 0 : 1) - (b.type === "婚紗" ? 0 : 1);
+      if (typeCompare !== 0) return typeCompare;
+      const aFirstTag = a.tags[0] || "";
+      const bFirstTag = b.tags[0] || "";
+      return compareNames(aFirstTag, bFirstTag);
+    }
     if (!a.type || !b.type) return Number(!a.type) - Number(!b.type);
     return compareNames(a.type, b.type);
   };
