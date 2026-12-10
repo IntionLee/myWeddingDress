@@ -108,12 +108,26 @@
     if (!customType) {
       const typeCompare = (a.type === "婚紗" ? 0 : 1) - (b.type === "婚紗" ? 0 : 1);
       if (typeCompare !== 0) return typeCompare;
-      const aFirstTag = a.tags[0] || "";
-      const bFirstTag = b.tags[0] || "";
-      return compareNames(aFirstTag, bFirstTag);
+      const maxLen = Math.max(a.tags.length, b.tags.length);
+      for (let i = 0; i < maxLen; i++) {
+        const aTag = a.tags[i] || "";
+        const bTag = b.tags[i] || "";
+        const tagCompare = compareNames(aTag, bTag);
+        if (tagCompare !== 0) return tagCompare;
+      }
+      return 0;
     }
     if (!a.type || !b.type) return Number(!a.type) - Number(!b.type);
-    return compareNames(a.type, b.type);
+    const locationCompare = compareNames(a.type, b.type);
+    if (locationCompare !== 0) return locationCompare;
+    const maxLen = Math.max(a.tags.length, b.tags.length);
+    for (let i = 0; i < maxLen; i++) {
+      const aTag = a.tags[i] || "";
+      const bTag = b.tags[i] || "";
+      const tagCompare = compareNames(aTag, bTag);
+      if (tagCompare !== 0) return tagCompare;
+    }
+    return 0;
   };
 
   const closeLocations = () => {
